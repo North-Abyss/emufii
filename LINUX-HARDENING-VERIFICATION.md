@@ -27,8 +27,10 @@ Environment: `node:20-bookworm-slim` + xvfb/swiftshader, `--memory=2g
 
 | Metric | Measured | Limit | Result |
 | --- | --- | --- | --- |
-| App process-tree peak RSS | **814.8 MB** | 1024 MB | ✅ pass |
-| App + synthetic game peak RSS | **1108.3 MB** | 1024 MB | ❌ **BUDGET GAP** |
+| App process-tree peak RSS (local) | **814.8 MB** | 1024 MB | ✅ pass |
+| App + synthetic game peak RSS (local) | **1108.3 MB** | 1024 MB | ❌ **BUDGET GAP** |
+| App process-tree peak RSS (GitHub Actions, artifact `linux-memory-report`) | **965.1 MB** | 1024 MB | ✅ pass (narrow margin) |
+| App + synthetic game peak RSS (GitHub Actions) | **1258.6 MB** | 1024 MB | ❌ **BUDGET GAP** |
 
 Honest reading: on this software-rendered headless stack the app alone stays
 under 1 GB, but adding even a modest 256 MB emulator-like process pushes the
