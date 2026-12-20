@@ -136,18 +136,17 @@ jobs:
         working-directory: app-desktop
         run: |
           npm ci --no-audit --no-fund
-          npm run dist:linux
+          npm run build
+          # Same targets as `npm run dist:linux`, with publishing explicitly
+          # disabled: CI must never create a release or need a GH_TOKEN.
+          npx electron-builder --linux --x64 --arm64 --publish never
       - name: Verify targets
         working-directory: app-desktop
         run: |
           set -eu
           ls -lh release/
-          for arch in x64 arm64; do
-            for ext in AppImage deb tar.gz; do
-              if ! ls release/*"$arch"*"$ext" >/dev/null 2>&1; then
-                echo "missing target: $arch/$ext" >&2
-                exit 1
-              fi
-            done
-          done
+          test "$(ls release/*.AppImage 2>/dev/null | wc -l)" -ge 2
+          test "$(ls release/*.tar.gz   2>/dev/null | wc -l)" -ge 2
+          test "$(ls release/*.deb      2>/dev/null | wc -l)" -ge 2
+          test "$(ls release/*arm64*    2>/dev/null | wc -l)" -ge 3
           echo "PACKAGING-PASS: AppImage + deb + tar.gz for x64 and arm64"

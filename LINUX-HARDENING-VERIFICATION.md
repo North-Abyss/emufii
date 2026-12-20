@@ -50,7 +50,14 @@ over the tunnel. Result: `wg-quick up` on both peers, successful handshake,
 A zero-byte readiness sentinel caused one false timeout; fixed by writing a
 non-empty marker.
 
-### 2.3 curl installer (`tools/install-emufii.sh`)
+### 2.3 Packaging
+
+`npm run dist:linux` builds all six targets (AppImage/deb/tar.gz × x64/arm64)
+but electron-builder then tries to **publish** and fails without `GH_TOKEN`.
+That is expected and out of scope: CI uses the same command with
+`--publish never`, so no release is created and no secret is needed.
+
+### 2.4 curl installer (`tools/install-emufii.sh`)
 
 Local tar.gz with checksum: `install → run installed binary → status →
 update → uninstall → status` all passed; SHA-256 verified via `sha256sum -c`;
