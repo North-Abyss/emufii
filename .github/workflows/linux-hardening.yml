@@ -1,0 +1,153 @@
+# Linux hardening verification.
+#
+# Evidence first, claims second. No ROMs, no emulator downloads, no secrets.
+# The memory job is hard-capped at 2 GB and measures the real Electron app tree;
+# a synthetic child stands in for an emulator+game because ROMs cannot be used.
+# The combined <1 GB target is RECORDED but not enforced (see BUDGET GAP in the
+# log) - the measured gap is the evidence for the upstream issue, not a fudge.
+name: Linux hardening
+
+on:
+  pull_request:
+  push:
+    branches: [main, ci/linux-hardening]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  memory-2gb:
+    name: 2 GB container - app + synthetic game RSS
+    runs-on: ubuntu-latest
+    container:
+      image: node:20-bookworm-slim
+      options: --memory=2g --memory-swap=2g --cpus=2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Headless X + Electron runtime libraries
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            xvfb xauth \
+            libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libxss1 \
+            libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libcups2 \
+            libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
+            libxrandr2 libpango-1.0-0 libcairo2 libx11-xcb1 libxcb1 \
+            libxext6 libx11-6 libglib2.0-0 libdbus-1-3 libexpat1 \
+            libfontconfig1 libfreetype6 ca-certificates
+          rm -rf /var/lib/apt/lists/*
+
+      - name: Install and build Emufii Desktop
+        working-directory: app-desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Measure RSS under a 2 GB cap
+        working-directory: app-desktop
+        env:
+          ELECTRON_BIN: ./node_modules/.bin/electron
+          APP_PATH: .
+          DURATION_MS: 8000
+          SAMPLE_MS: 250
+          RSS_LIMIT_MB: 1024
+          SYNTHETIC_MB: 256
+          STRICT_COMBINED: '0'
+          OUTPUT: artifacts/memory-report.json
+        run: node ../tests/linux/memory-probe.mjs
+
+      - name: Keep memory evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-memory-report
+          path: app-desktop/artifacts/memory-report.json
+          if-no-files-found: warn
+
+  netplay:
+    name: Multi-container WireGuard connectivity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bring up two WireGuard peers and test a room endpoint
+        run: |
+          set -e
+          docker compose -f tests/netplay/docker-compose.yml up --build \
+            --abort-on-container-exit --exit-code-from peer-b
+
+      - name: Keep tunnel evidence
+        if: always()
+        run: |
+          docker compose -f tests/netplay/docker-compose.yml cp \
+            peer-a:/shared/wg-show.txt /tmp/wg-show.txt 2>/dev/null || true
+          docker compose -f tests/netplay/docker-compose.yml cp \
+            peer-a:/shared/result.json /tmp/result.json 2>/dev/null || true
+          cat /tmp/wg-show.txt /tmp/result.json 2>/dev/null || true
+          docker compose -f tests/netplay/docker-compose.yml down -v || true
+
+  installer-smoke:
+    name: curl helper - install/update/uninstall
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Exercise helper with a synthetic artifact (no ROMs, no network)
+        run: |
+          set -eu
+          t=$(mktemp -d)
+          mkdir -p "$t/fake/Emufii" "$t/home"
+          printf '#!/bin/sh\necho emufii-ok\n' > "$t/fake/Emufii/emufii"
+          chmod +x "$t/fake/Emufii/emufii"
+          tar -czf "$t/Emufii-x64.tar.gz" -C "$t/fake" Emufii
+          sha256sum "$t/Emufii-x64.tar.gz" \
+            | sed 's| .*|  Emufii-x64.tar.gz|' > "$t/checksums.txt"
+
+          export HOME="$t/home"
+          export EMUFII_INSTALL_DIR="$t/home/.local/share/emufii"
+          export EMUFII_BIN_DIR="$t/home/.local/bin"
+          export EMUFII_DESKTOP_DIR="$t/home/.local/share/applications"
+          export EMUFII_ASSET_URL="$t/Emufii-x64.tar.gz"
+          export EMUFII_CHECKSUM_URL="$t/checksums.txt"
+          export EMUFII_VERSION=v-test
+
+          sh tools/install-emufii.sh install
+          test "$("$EMUFII_BIN_DIR/emufii")" = emufii-ok
+          sh tools/install-emufii.sh status
+          sh tools/install-emufii.sh update
+          sh tools/install-emufii.sh uninstall
+          sh tools/install-emufii.sh status
+          test ! -e "$EMUFII_BIN_DIR/emufii"
+
+          echo "INSTALLER-SMOKE-PASS"
+          rm -rf "$t"
+
+  packaging:
+    name: dist:linux produces x64 + arm64 targets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build Linux packages
+        working-directory: app-desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm run dist:linux
+      - name: Verify targets
+        working-directory: app-desktop
+        run: |
+          set -eu
+          ls -lh release/
+          for arch in x64 arm64; do
+            for ext in AppImage deb tar.gz; do
+              if ! ls release/*"$arch"*"$ext" >/dev/null 2>&1; then
+                echo "missing target: $arch/$ext" >&2
+                exit 1
+              fi
+            done
+          done
+          echo "PACKAGING-PASS: AppImage + deb + tar.gz for x64 and arm64"

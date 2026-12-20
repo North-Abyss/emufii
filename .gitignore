@@ -50,3 +50,6 @@ __pycache__/
 # Notes qui parlent à l'auteur, pas au public.
 COMMENT-PUBLIER.md
 NOTES-*.md
+
+# Preuves générées par les tests Linux (CI / local), jamais versionnées.
+app-desktop/artifacts/

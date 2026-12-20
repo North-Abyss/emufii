@@ -1,0 +1,41 @@
+# Two WireGuard peers talking through a tunnel, mirroring the address plan used
+# by app-desktop/src/main/network/wireguard.ts (10.66.1.x, /24, keepalive 10).
+# No ROMs, no credentials, no upstream coordinator involved.
+services:
+  peer-a:
+    build: .
+    hostname: peer-a
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    networks:
+      netplay:
+        ipv4_address: 172.30.0.10
+    volumes:
+      - wg-shared:/shared
+    command: ["/scripts/peer-a.sh"]
+
+  peer-b:
+    build: .
+    hostname: peer-b
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    networks:
+      netplay:
+        ipv4_address: 172.30.0.11
+    volumes:
+      - wg-shared:/shared
+    depends_on:
+      - peer-a
+    command: ["/scripts/peer-b.sh"]
+
+networks:
+  netplay:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  wg-shared:
