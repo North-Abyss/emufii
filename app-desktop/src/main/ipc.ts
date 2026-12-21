@@ -586,8 +586,7 @@ export function setupIpc(
     }
 
     const rawTag: string = releaseData.tag_name || currentVersion;
-    const latestVersion = rawTag.replace(/^v/i, '').replace(/-desktop.*$/i, '');
-    const updateAvailable = isNewerSemver(currentVersion, latestVersion);
+    const taggedVersion = rawTag.replace(/^v/i, '').replace(/-desktop.*$/i, '');
     const assets: any[] = Array.isArray(releaseData.assets) ? releaseData.assets : [];
     const platform = process.platform;
 
@@ -602,6 +601,13 @@ export function setupIpc(
       matchedAsset = assets.find((a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.dmg'));
     }
 
+    // A GitHub release can be newer while containing only the Android APK.
+    // Never offer it as a Desktop update: there is nothing this platform can
+    // download, and the release notes describe the Android app.
+    const hasDesktopAsset = !!matchedAsset;
+    const updateAvailable = hasDesktopAsset && isNewerSemver(currentVersion, taggedVersion);
+    const latestVersion = hasDesktopAsset ? taggedVersion : currentVersion;
+
     const releaseUrl = releaseData.html_url || RELEASES_PAGE;
     const downloadUrl = matchedAsset?.browser_download_url || releaseUrl;
     const assetName = matchedAsset?.name ? path.basename(matchedAsset.name) : null;
@@ -615,7 +621,9 @@ export function setupIpc(
       releaseUrl,
       downloadUrl,
       assetName,
-      notes: releaseData.body || 'Includes the latest Emufii Desktop improvements, real-time friend status updates, and emulator configurations.',
+      notes: hasDesktopAsset
+        ? releaseData.body || 'Includes the latest Emufii Desktop improvements, real-time friend status updates, and emulator configurations.'
+        : 'No Desktop binary is attached to this release. The Android APK is not a Desktop update; build locally or use the Linux install helper.',
     };
   });
 
