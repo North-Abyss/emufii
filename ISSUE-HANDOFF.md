@@ -42,6 +42,16 @@ clear error when no Linux asset exists.
 **Decision needed:** attach CI-built artifacts to releases (with SHA-256), and
 whether the helper/workflow should become an upstream PR.
 
+## Candidate third issue — updater offers Android release to Desktop
+
+Screenshot evidence (captured from a two-window multiplayer test): a Desktop
+`v2.0.4` window shows **"Emufii 3.0.2 is available"** with Android release notes
+and an "Update now" button. Cause: `app:checkForUpdates` compares the desktop
+version to the latest GitHub release tag, which is the Android `v3.0.2` APK; no
+desktop asset is attached. Fixed **fork-only** in `d85de38` (only offer an update
+when a matching desktop asset exists). Not yet reported upstream — can be opened
+on maintainer request with the screenshot.
+
 ## What we did not do
 
 - No PR, no ROMs, no emulator downloads, no keys/codes, no publishing.
