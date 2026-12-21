@@ -135,8 +135,8 @@ jobs:
       - name: Install desktop dependencies
         working-directory: app-desktop
         run: npm ci --no-audit --no-fund
-      - name: Run updater selection tests
-        run: node --test tests/linux/updates.test.mjs
+      - name: Run IPC regression tests
+        run: node --test tests/linux/*.test.mjs
 
   packaging:
     name: dist:linux produces x64 + arm64 targets
