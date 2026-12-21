@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { identifyRom, RomIdentity } from './discIdentity.js';
 import { extractEmbeddedRomIcon, getLibretroBoxartUrl, getLibretroFallbackUrl, getGameTdbUrl, getGameTdbFallbackUrl } from './embeddedIcons.js';
+import { detectZipConsole } from './zipRom.js';
 
 export type ConsoleType = '3DS' | 'PSP' | 'DS' | 'Switch' | 'GameCube' | 'Wii' | 'PS2';
 
@@ -189,7 +190,13 @@ export function cleanDisplayName(filename: string): string {
 
 export async function scanFile(filePath: string): Promise<RomItem | null> {
   if (!fs.existsSync(filePath)) return null;
-  const fallbackConsole = detectConsole(filePath);
+  let fallbackConsole = detectConsole(filePath);
+
+  // Zipped ROMs rarely name the console in the archive filename. Inspect the
+  // archive entries instead (no extraction), then fall back to the folder name.
+  if (!fallbackConsole && path.extname(filePath).toLowerCase() === '.zip') {
+    fallbackConsole = (await detectZipConsole(filePath)) as ConsoleType | null;
+  }
   if (!fallbackConsole) return null;
 
   const ext = path.extname(filePath);
