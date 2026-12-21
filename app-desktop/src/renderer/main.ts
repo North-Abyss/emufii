@@ -36,6 +36,26 @@ import { renderGameScreen } from './js/screens/GameScreen.js';
 import { renderPanelPage } from './js/screens/PanelPages.js';
 import { openContextMenuAt } from './js/contextMenu.js';
 
+// Cover art fallback chain. Each <img> may carry pipe-separated extra URLs in
+// data-fallback; image error events do not bubble, so listen in capture phase.
+document.addEventListener(
+  'error',
+  (event) => {
+    const img = event.target as HTMLImageElement | null;
+    if (!img || img.tagName !== 'IMG') return;
+    const pending = (img.dataset.fallback || '').split('|').filter(Boolean);
+    if (pending.length > 0) {
+      img.dataset.fallback = pending.slice(1).join('|');
+      img.src = pending[0];
+      return;
+    }
+    img.style.display = 'none';
+    const placeholder = img.parentElement?.querySelector<HTMLElement>('[data-img-fallback]');
+    if (placeholder) placeholder.hidden = false;
+  },
+  true
+);
+
 const emuApi = (window as any).emufii;
 
 let cleanupCurrentScreen: (() => void) | null = null;

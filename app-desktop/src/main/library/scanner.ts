@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { identifyRom, RomIdentity } from './discIdentity.js';
 import { extractEmbeddedRomIcon, getLibretroBoxartUrl, getLibretroFallbackUrl, getGameTdbUrl, getGameTdbFallbackUrl } from './embeddedIcons.js';
-import { detectZipConsole } from './zipRom.js';
+import { detectZipConsole, listZipEntries } from './zipRom.js';
 
 export type ConsoleType = '3DS' | 'PSP' | 'DS' | 'GBA' | 'Switch' | 'GameCube' | 'Wii' | 'PS2';
 
@@ -208,6 +208,18 @@ export async function scanFile(filePath: string): Promise<RomItem | null> {
   try {
     const stats = fs.statSync(filePath);
     if (!stats.isFile()) return null;
+
+    // For archives, use the ROM inside for artwork lookups - the archive name
+    // often carries scene tags that never match a thumbnail repository name.
+    let artFileName = fileName;
+    if (ext.toLowerCase() === '.zip') {
+      try {
+        const entries = await listZipEntries(filePath);
+        const romEntry = entries.find((n) => /\.(nds|dsi|ids|srl|gba|agb|3ds|cci|cxi|nsp|xci|iso)$/i.test(n));
+        if (romEntry) artFileName = path.basename(romEntry);
+      } catch {}
+    }
+
     const identity = await identifyRom(filePath, ext);
     const consoleType = identity.detectedConsole || fallbackConsole;
 
@@ -238,13 +250,13 @@ export async function scanFile(filePath: string): Promise<RomItem | null> {
     // 3. For consoles supported by GameTDB (Wii, GameCube, 3DS, and native NDS), fetch official cover art
     if (!artworkUrl && identity.titleId && !isGba && consoleType !== 'PSP' && consoleType !== 'PS2') {
       artworkUrl = getGameTdbUrl(consoleType, identity.titleId);
-      fallbackArtworkUrl = getGameTdbFallbackUrl(consoleType, identity.titleId) || getLibretroBoxartUrl(consoleType, fileName);
+      fallbackArtworkUrl = getGameTdbFallbackUrl(consoleType, identity.titleId) || getLibretroBoxartUrl(consoleType, artFileName);
     }
 
     // 4. Libretro Thumbnails URL (for GBA, PSP, PS2, or if GameTDB is unlisted)
     if (!artworkUrl) {
-      artworkUrl = getLibretroBoxartUrl(consoleType, fileName);
-      fallbackArtworkUrl = getLibretroFallbackUrl(consoleType, fileName, cleanTitle);
+      artworkUrl = getLibretroBoxartUrl(consoleType, artFileName);
+      fallbackArtworkUrl = getLibretroFallbackUrl(consoleType, artFileName, cleanTitle);
     }
 
     return {

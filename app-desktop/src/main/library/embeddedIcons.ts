@@ -382,6 +382,7 @@ export function getLibretroThumbnailsRepo(consoleType: ConsoleType, filename?: s
   }
   const map: Record<ConsoleType, string> = {
     DS: 'Nintendo_-_Nintendo_DS',
+    GBA: 'Nintendo_-_Game_Boy_Advance',
     '3DS': 'Nintendo_-_Nintendo_3DS',
     PSP: 'Sony_-_PlayStation_Portable',
     PS2: 'Sony_-_PlayStation_2',
@@ -392,30 +393,69 @@ export function getLibretroThumbnailsRepo(consoleType: ConsoleType, filename?: s
   return map[consoleType] || null;
 }
 
+/** Normalise a ROM/archive filename to Libretro's "Name (Region)" style. */
+export function normalizeArtName(name: string): string {
+  return name
+    .replace(/\.(nds|dsi|ids|srl|gba|agb|zip|iso|cso|pbp|3ds|cci|cxi|nsp|xci|rvz|chd)$/i, '')
+    .replace(/^\d{3,6}\s*-\s*/, '')
+    .replace(/#\s*(?:GBA|DS|NDS)\b/gi, '')
+    .replace(/_/g, ' ')
+    .replace(/\((?:XenoPhobia|Legacy|RisingCaravan|MULTi\d+|v\d+)\)/gi, '')
+    .replace(/\[!\]/gi, '')
+    .replace(/\((?:U|USA)\)/gi, '(USA)')
+    .replace(/\((?:E|EUR|Europe)\)/gi, '(Europe)')
+    .replace(/\((?:J|JPN|Japan)\)/gi, '(Japan)')
+    .replace(/\.(?:[a-z0-9]{2,4})$/i, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*\(\s*\)/g, '')
+    .replace(/&/g, '_')
+    .trim();
+}
+
+function libretroUrl(repo: string, name: string): string {
+  return `https://raw.githubusercontent.com/libretro-thumbnails/${repo}/master/Named_Boxarts/${encodeURIComponent(name)}.png`;
+}
+
 /**
  * Returns the public Libretro Thumbnails URL for a game if available.
  */
 export function getLibretroBoxartUrl(consoleType: ConsoleType, filename: string): string | null {
   const repo = getLibretroThumbnailsRepo(consoleType, filename);
   if (!repo) return null;
-
-  const baseName = filename
-    .replace(/\.nkit(\.iso|\.gcz|\.cso|\.chd)?$/i, '')
-    .replace(/\.[^/.]+$/, '')
-    .replace(/\.nkit$/i, '')
-    .replace(/&/g, '_');
-  return `https://raw.githubusercontent.com/libretro-thumbnails/${repo}/master/Named_Boxarts/${encodeURIComponent(baseName)}.png`;
+  return libretroUrl(repo, normalizeArtName(filename));
 }
 
 /**
- * Returns a fallback Libretro Thumbnails URL using a sanitized/region fallback.
+ * Pipe-separated list of additional Libretro URLs to try when the primary
+ * image 404s. The renderer cycles through them on img error.
  */
 export function getLibretroFallbackUrl(consoleType: ConsoleType, filename: string, cleanTitle: string): string | null {
   const repo = getLibretroThumbnailsRepo(consoleType, filename);
   if (!repo) return null;
 
-  const clean = cleanTitle.replace(/&/g, '_').trim();
-  return `https://raw.githubusercontent.com/libretro-thumbnails/${repo}/master/Named_Boxarts/${encodeURIComponent(clean + ' (USA)')}.png`;
+  const base = normalizeArtName(filename);
+  const clean = normalizeArtName(cleanTitle);
+  const noRegion = base.replace(/\((?:USA|Europe|Japan)\)$/i, '').trim();
+  // Libretro names sometimes differ by one letter (e.g. "Super Star Ultra").
+  const alt = noRegion.replace(/\bStars\b/gi, 'Star');
+  const cleanAlt = clean.replace(/\bStars\b/gi, 'Star');
+  const titleCase = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  const candidates = [
+    libretroUrl(repo, `${noRegion} (USA)`),
+    libretroUrl(repo, `${noRegion} (Europe)`),
+    libretroUrl(repo, `${alt} (USA)`),
+    libretroUrl(repo, `${alt} (Europe)`),
+    libretroUrl(repo, clean),
+    libretroUrl(repo, `${clean} (USA)`),
+    libretroUrl(repo, `${clean} (Europe)`),
+    libretroUrl(repo, `${cleanAlt} (USA)`),
+    libretroUrl(repo, `${titleCase(noRegion)} (USA)`),
+    libretroUrl(repo, `${titleCase(clean)} (USA)`),
+    libretroUrl(repo, `${noRegion} (USA, Australia)`),
+    libretroUrl(repo, `${titleCase(clean)} (USA, Australia)`),
+    libretroUrl(repo, `${noRegion} (Europe) (En,Fr,De,Es,It)`),
+  ];
+  return [...new Set(candidates)].join('|');
 }
 
 /**
