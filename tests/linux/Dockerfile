@@ -6,7 +6,7 @@ FROM node:20-bookworm-slim
 # headless UI. No ROMs, no emulators, no secrets.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      xvfb xauth \
+      xvfb xauth x11-utils \
       libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libxss1 \
       libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libcups2 \
       libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
