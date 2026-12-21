@@ -7,23 +7,7 @@ import { CoordinatorClient } from './network/coordinator.js';
 import { WireGuardManager } from './network/wireguard.js';
 import { EmulatorManager } from './emulators/manager.js';
 import { EmulatorDownloader } from './emulators/downloader.js';
-
-function parseSemver(v: string): number[] {
-  const clean = (v || '').replace(/^v/i, '').split('-')[0];
-  return clean.split('.').map((n) => parseInt(n, 10) || 0);
-}
-
-function isNewerSemver(current: string, latest: string): boolean {
-  const c = parseSemver(current);
-  const l = parseSemver(latest);
-  for (let i = 0; i < Math.max(c.length, l.length); i++) {
-    const cv = c[i] || 0;
-    const lv = l[i] || 0;
-    if (lv > cv) return true;
-    if (lv < cv) return false;
-  }
-  return false;
-}
+import { selectDesktopUpdate, type Release } from './updates.js';
 
 const RELEASES_REPO = 'jojodogm-ctrl/emufii';
 const RELEASES_PAGE = `https://github.com/${RELEASES_REPO}/releases`;
@@ -558,72 +542,39 @@ export function setupIpc(
   // --- Application Updates ---
   safeHandle('app:checkForUpdates', async () => {
     const currentVersion = app.getVersion() || '2.0.4';
-    let releaseData: any = null;
     pendingUpdate = null;
 
+    // Look through several releases, not just the latest tag: Android-only
+    // releases are skipped, and the newest one with a real Desktop binary wins.
+    let releases: Release[] = [];
     try {
-      const res = await fetch(`https://api.github.com/repos/${RELEASES_REPO}/releases/latest`, {
+      const res = await fetch(`https://api.github.com/repos/${RELEASES_REPO}/releases?per_page=10`, {
         headers: { 'User-Agent': 'Emufii-Desktop' },
         signal: AbortSignal.timeout(6000),
       });
       if (res.ok) {
         const json = await res.json();
-        if (json && json.tag_name) releaseData = json;
+        releases = Array.isArray(json) ? json : json && json.tag_name ? [json] : [];
       }
     } catch {}
 
-    if (!releaseData) {
-      return {
-        ok: true,
-        currentVersion,
-        latestVersion: currentVersion,
-        updateAvailable: false,
-        releaseUrl: RELEASES_PAGE,
-        downloadUrl: RELEASES_PAGE,
-        assetName: null,
-        notes: 'Your Emufii Desktop installation is up to date.',
-      };
+    const selected = selectDesktopUpdate(currentVersion, releases, process.platform);
+    const releaseUrl = selected.release?.html_url || RELEASES_PAGE;
+    const downloadUrl = selected.asset?.browser_download_url || releaseUrl;
+    const assetName = selected.asset?.name ? path.basename(selected.asset.name) : null;
+    if (selected.updateAvailable && assetName && downloadUrl) {
+      pendingUpdate = { downloadUrl, assetName, releaseUrl };
     }
-
-    const rawTag: string = releaseData.tag_name || currentVersion;
-    const taggedVersion = rawTag.replace(/^v/i, '').replace(/-desktop.*$/i, '');
-    const assets: any[] = Array.isArray(releaseData.assets) ? releaseData.assets : [];
-    const platform = process.platform;
-
-    let matchedAsset = null;
-    if (platform === 'win32') {
-      matchedAsset = assets.find((a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.exe'));
-    } else if (platform === 'linux') {
-      matchedAsset =
-        assets.find((a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.appimage')) ||
-        assets.find((a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.deb'));
-    } else if (platform === 'darwin') {
-      matchedAsset = assets.find((a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.dmg'));
-    }
-
-    // A GitHub release can be newer while containing only the Android APK.
-    // Never offer it as a Desktop update: there is nothing this platform can
-    // download, and the release notes describe the Android app.
-    const hasDesktopAsset = !!matchedAsset;
-    const updateAvailable = hasDesktopAsset && isNewerSemver(currentVersion, taggedVersion);
-    const latestVersion = hasDesktopAsset ? taggedVersion : currentVersion;
-
-    const releaseUrl = releaseData.html_url || RELEASES_PAGE;
-    const downloadUrl = matchedAsset?.browser_download_url || releaseUrl;
-    const assetName = matchedAsset?.name ? path.basename(matchedAsset.name) : null;
-    if (updateAvailable) pendingUpdate = { downloadUrl, assetName, releaseUrl };
 
     return {
       ok: true,
       currentVersion,
-      latestVersion,
-      updateAvailable,
+      latestVersion: selected.latestVersion,
+      updateAvailable: selected.updateAvailable,
       releaseUrl,
       downloadUrl,
       assetName,
-      notes: hasDesktopAsset
-        ? releaseData.body || 'Includes the latest Emufii Desktop improvements, real-time friend status updates, and emulator configurations.'
-        : 'No Desktop binary is attached to this release. The Android APK is not a Desktop update; build locally or use the Linux install helper.',
+      notes: selected.notes,
     };
   });
 

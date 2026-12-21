@@ -124,6 +124,20 @@ jobs:
           echo "INSTALLER-SMOKE-PASS"
           rm -rf "$t"
 
+  updater:
+    name: Updater ignores Android-only releases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install desktop dependencies
+        working-directory: app-desktop
+        run: npm ci --no-audit --no-fund
+      - name: Run updater selection tests
+        run: node --test tests/linux/updates.test.mjs
+
   packaging:
     name: dist:linux produces x64 + arm64 targets
     runs-on: ubuntu-latest

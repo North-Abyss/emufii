@@ -41,10 +41,10 @@ narrow margin); app + 256 MB synthetic game **1259 MB** (over budget, recorded
 as `BUDGET GAP`, deliberately not enforced so CI stays green). No ROMs used.
 
 **Docker is test-only.** Launching the app uses the native binary
-(`./run.sh --dev` in the parent workspace); container X11 forwarding renders
-blank because Chromium's GPU process crashes under Xwayland.
+(`./run.sh --dev` in `../`, i.e. the `tmp/` workspace); container X11 forwarding
+renders blank because Chromium's GPU process crashes under Xwayland.
 
-Test-only reproduction (from the parent workspace, where `run.sh` lives):
+Test-only reproduction (from `tmp/`, where `run.sh` lives):
 ```
 ./run.sh --check                       # static + installer smoke
 ./run.sh --test --only netplay         # WireGuard containers
