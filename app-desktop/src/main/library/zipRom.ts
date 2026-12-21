@@ -55,7 +55,7 @@ export async function listZipEntries(filePath: string, limit = 128): Promise<str
 }
 
 const FOLDER_CONSOLES: Record<string, string> = {
-  gba: 'DS', gameboyadvance: 'DS', mgba: 'DS',
+  gba: 'GBA', gameboyadvance: 'GBA', mgba: 'GBA',
   nds: 'DS', ds: 'DS', nintendods: 'DS',
   ps2: 'PS2', playstation2: 'PS2',
   psp: 'PSP', playstationportable: 'PSP',
@@ -78,7 +78,7 @@ export async function detectZipConsole(filePath: string): Promise<string | null>
     const lower = name.toLowerCase();
     const base = lower.split('/').pop() || lower;
     if (/\.(nds|dsi|ids|srl)$/.test(base)) return 'DS';
-    if (/\.(gba|agb)$/.test(base)) return 'DS';
+    if (/\.(gba|agb)$/.test(base)) return 'GBA';
     if (/\.(3ds|cxi|cci|cia)$/.test(base)) return '3DS';
     if (/\.(nsp|xci)$/.test(base)) return 'Switch';
     if (/\.iso$/.test(base)) {

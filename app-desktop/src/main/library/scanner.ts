@@ -4,7 +4,7 @@ import { identifyRom, RomIdentity } from './discIdentity.js';
 import { extractEmbeddedRomIcon, getLibretroBoxartUrl, getLibretroFallbackUrl, getGameTdbUrl, getGameTdbFallbackUrl } from './embeddedIcons.js';
 import { detectZipConsole } from './zipRom.js';
 
-export type ConsoleType = '3DS' | 'PSP' | 'DS' | 'Switch' | 'GameCube' | 'Wii' | 'PS2';
+export type ConsoleType = '3DS' | 'PSP' | 'DS' | 'GBA' | 'Switch' | 'GameCube' | 'Wii' | 'PS2';
 
 export interface RomItem {
   id: string;
@@ -31,13 +31,14 @@ const CONSOLE_EXTENSIONS: Record<string, ConsoleType> = {
   'cxi': '3DS',
   'cia': '3DS',
   '3dsx': '3DS',
-  // DS & GBA (grouped under Nintendo DS)
+  // Nintendo DS
   'nds': 'DS',
   'dsi': 'DS',
   'ids': 'DS',
   'srl': 'DS',
-  'gba': 'DS',
-  'agb': 'DS',
+  // Game Boy Advance (kept separate from DS)
+  'gba': 'GBA',
+  'agb': 'GBA',
   // Switch
   'nsp': 'Switch',
   'xci': 'Switch',
@@ -53,9 +54,9 @@ const CONSOLE_EXTENSIONS: Record<string, ConsoleType> = {
 };
 
 const FOLDER_CONSOLES: Record<string, ConsoleType> = {
-  'gba': 'DS',
-  'gameboyadvance': 'DS',
-  'mgba': 'DS',
+  'gba': 'GBA',
+  'gameboyadvance': 'GBA',
+  'mgba': 'GBA',
   'ps2': 'PS2',
   'playstation2': 'PS2',
   'sonyps2': 'PS2',
@@ -125,10 +126,13 @@ export function detectConsole(filePath: string): ConsoleType | null {
     return 'Wii';
   }
 
-  // 3. DS zip archive (only if the filename itself mentions nds)
+  // 3. Zip archives whose filename names a console (contents are inspected in scanFile)
   if (ext === 'zip') {
     if (fileName.includes('.nds') || fileName.includes('nds.') || fileName.endsWith('.nds.zip')) {
       return 'DS';
+    }
+    if (fileName.includes('.gba') || fileName.includes('gba.') || fileName.endsWith('.gba.zip')) {
+      return 'GBA';
     }
   }
 

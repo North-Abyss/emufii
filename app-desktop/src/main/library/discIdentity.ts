@@ -8,7 +8,7 @@ export interface RomIdentity {
   ps2ElfCrc?: string;
   discId?: string;
   hash?: string;
-  detectedConsole?: '3DS' | 'PSP' | 'DS' | 'Switch' | 'GameCube' | 'Wii' | 'PS2';
+  detectedConsole?: '3DS' | 'PSP' | 'DS' | 'GBA' | 'Switch' | 'GameCube' | 'Wii' | 'PS2';
 }
 
 const SECTOR = 2048;
@@ -311,7 +311,7 @@ export async function identifyRom(filePath: string, ext: string): Promise<RomIde
         const rawCode = header.subarray(0xAC, 0xB0).toString('ascii').replace(/[^A-Za-z0-9]/g, '').trim();
         const rawTitle = header.subarray(0xA0, 0xAC).toString('ascii').replace(/\0/g, '').trim();
         if (rawCode.length === 4) {
-          result.detectedConsole = 'DS';
+          result.detectedConsole = 'GBA';
           result.productCode = rawCode;
           result.titleId = rawCode;
           const fileTitle = path.basename(filePath, path.extname(filePath))

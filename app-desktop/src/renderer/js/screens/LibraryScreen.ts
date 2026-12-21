@@ -14,7 +14,7 @@ type Listen = (target: Window | HTMLElement, type: string, fn: (e: any) => void,
 
 let carouselIndex = 0;
 
-const CONSOLE_ORDER = ['3DS', 'PSP', 'DS', 'Switch', 'GameCube', 'Wii', 'PS2'];
+const CONSOLE_ORDER = ['3DS', 'PSP', 'DS', 'GBA', 'Switch', 'GameCube', 'Wii', 'PS2'];
 const CONSOLE_ART = new Set(['ps2', 'ds', 'three_ds', 'wii', 'psp', 'switch', 'gamecube']);
 
 const ICONS = {
@@ -32,6 +32,8 @@ export function getConsoleSlug(consoleType: string): string {
     '3DS': 'three_ds',
     PSP: 'psp',
     DS: 'ds',
+    // Reuse the handheld artwork until a dedicated GBA icon ships.
+    GBA: 'ds',
     Switch: 'switch',
     GameCube: 'gamecube',
     Wii: 'wii',
@@ -44,6 +46,7 @@ export function getConsoleFriendlyName(consoleType: string): string {
   const map: Record<string, string> = {
     '3DS': 'Nintendo 3DS',
     DS: 'Nintendo DS',
+    GBA: 'Game Boy Advance',
     PSP: 'PlayStation Portable',
     PS2: 'PlayStation 2',
     Wii: 'Nintendo Wii',
@@ -87,7 +90,11 @@ export function romTitle(rom: RomItem): string {
 }
 
 export function consoleOf(rom: RomItem): string {
-  return (rom.console as string) === 'GBA' ? 'DS' : rom.console;
+  // GBA is its own library/storage category. Legacy entries scanned before
+  // this split may still say 'DS' with a .gba path; normalise those to GBA.
+  const lowerPath = (rom.filePath || '').toLowerCase();
+  if (rom.console === 'DS' && (lowerPath.endsWith('.gba') || lowerPath.endsWith('.agb'))) return 'GBA';
+  return rom.console;
 }
 
 function isNoise(rom: RomItem): boolean {

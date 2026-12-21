@@ -46,9 +46,9 @@ test('NDS zip is detected from its contents, not its filename', async () => {
   assert.equal(await detectZipConsole(zip), 'DS');
 });
 
-test('GBA zip is detected from its contents', async () => {
+test('GBA zip is detected from its contents as GBA, separate from DS', async () => {
   const zip = makeZip('Advance Wars.zip', ['advance_wars.gba']);
-  assert.equal(await detectZipConsole(zip), 'DS');
+  assert.equal(await detectZipConsole(zip), 'GBA');
 });
 
 test('folder name is used when the archive has no ROM-like entry', async () => {
@@ -60,5 +60,5 @@ test('folder name is used when the archive has no ROM-like entry', async () => {
     "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],'w'); z.writestr('readme.txt',b'x'); z.close()",
     zip,
   ]);
-  assert.equal(await detectZipConsole(zip), 'DS');
+  assert.equal(await detectZipConsole(zip), 'GBA');
 });
